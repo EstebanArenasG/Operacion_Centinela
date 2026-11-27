@@ -28,3 +28,13 @@
 -coherencia aplica el "three-way match" revisando aritmética, fechas, monedas, proveedores y estados entre orden, recepción, factura y contabilidad, con tolerancia de 1 por redondeo de decimales (supuesto a validar con negocio)
 -control interno evalúa la segregación de funciones entre personas detectando cuando el mismo usuario solicita y recibe o cuando un usuario inactivo registra recepciones
 -por ultimo el contexto no son errores sino apoyo para entender el caso, con 2 controles que cuentan las órdenes sin registro en incidencias_historicas y la frecuencia de incidencias
+
+--resultados integridad (primera ejecución, con todas las fuentes deduplicadas):
+-llaves: las 4 llaves dan 0 repetidos después de quitar duplicados exactos; los universos cuadran (posiciones 383.775 - 250 = 383.525, recepciones 365.424 - 300 = 365.124, detalle 130.862 - 18.243 = 112.619)
+-formato: 1 id_orden fuera del patrón (OC00000445 con largo 11 en vez de 10) y 1 fecha de orden inválida (2026-13-05)
+-huérfanos: 4 posiciones sin orden y 1 orden sin posiciones (posiblemente el mismo id raro), 40 órdenes y 23 facturas con proveedor inexistente en el maestro (P9999999), 2.087 líneas de detalle sin orden de compra (1,85%); no hay huérfanos en cuentas, movimientos ni recepciones
+-coherencia: 3.664 facturas anuladas (4,89%), 16.550 facturas no cuadran con su detalle (22,07%), 3.392 no cuadran con el neto contable (4,52%), cifra que coincide con 6.101 reversos - 2.709 recontabilizaciones, 1 recepción con cantidad negativa (-2) y 1 proveedor con el mismo nombre y distinto id; 0 facturas con moneda o proveedor distinto al de su orden
+-control interno: 715 recepciones registradas por el mismo usuario que solicitó la orden y 8.022 por usuarios inactivos (ojo: activo es el estado actual del usuario y no hay fecha de baja)
+-contexto: 27.184 órdenes sin registro en incidencias_historicas (18,12%) y tasa de incidencia de 17,57% en las órdenes que sí tienen registro
+-muestras: hay 3 monedas (COP, USD, EUR) sin tasa de cambio; la cuenta 240800 (cuentas por pagar) sí está en el catálogo; los bienes (inventarios, equipos) tienen admite_recepcion = 0 y los servicios 1, contrario a lo esperado; las órdenes llegan hasta 2026-11-30 y las demás fuentes hasta 2027
+-pendiente por diagnosticar: el 22% de descuadre entre factura y detalle es demasiado alto para ser un error sembrado; revisar si lo causa quitar los duplicados del detalle (supuesto S1)
