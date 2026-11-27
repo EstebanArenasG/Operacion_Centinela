@@ -96,6 +96,27 @@ _Diagnóstico_ (`src/diagnostico.py`):
 | Registrada sin registro contable      | 355      | Riesgo                |
 | Reversada y recontabilizada (vigente) | 1.062    | Reproceso, señal leve |
 
+_Limpieza_ (`src/limpieza.py`, detalle en `docs/log_limpieza.csv`):
+
+| Paso           | Qué hace                                                                                                  | Impacto                                                                     |
+| -------------- | --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Trim           | Quita espacios en todos los textos                                                                        | 1 valor (`" OC00000445"`)                                                   |
+| Duplicados     | `DISTINCT` excepto en `detalle_facturas`                                                                  | −500 incidencias, −300 recepciones, −250 posiciones, −1 proveedor           |
+| Llaves         | Detiene el flujo si alguna llave queda repetida                                                           | Todas únicas                                                                |
+| Campos         | Fecha inválida nula y marcada; imputación de `tuvo_incidencia`; marcas de anulada y de `cerrada_al_corte` | 1 fecha, 1 imputación, 2.849 anuladas, 19.364 incidencias cerradas al corte |
+| Fecha de corte | Elimina lo conocido después del 2026-11-30                                                                | Ver tabla siguiente                                                         |
+
+| Fuente                 | Original | Limpio al corte |
+| ---------------------- | -------- | --------------- |
+| ordenes_compra         | 150.000  | 150.000         |
+| posiciones_orden       | 383.775  | 383.525         |
+| recepciones            | 365.424  | 312.522         |
+| facturas               | 75.000   | 59.119          |
+| detalle_facturas       | 130.862  | 103.119         |
+| movimientos_contables  | 83.810   | 59.472          |
+| incidencias_historicas | 123.316  | 122.816         |
+| proveedores            | 8.001    | 8.000           |
+
 ## 5. Método de priorización
 
 _Pendiente._
@@ -104,20 +125,24 @@ _Pendiente._
 
 `src/integridad.py` ejecuta 34 controles en SQL antes de cualquier cruce, en 6 categorías: llaves, formato, huérfanos, coherencia (three-way match), control interno y contexto. Cada control reporta casos, universo y porcentaje. Las relaciones se verifican con `NOT EXISTS` para no perder ni multiplicar filas.
 
+`src/limpieza.py` registra en cada paso las filas y los totales de cantidades e importes antes y después. Los totales se suman en `DECIMAL(38,2)`, porque con `DOUBLE` la suma depende del orden de las filas y aparecían diferencias falsas de centavos. Control de cuadre: el total de facturas es idéntico al de su detalle en la carga, y el corte excluye exactamente el mismo valor de cabeceras y de líneas (3.020.067.656.810,14). Si alguna llave queda repetida después de limpiar, el flujo se detiene.
+
 ## 7. Supuestos y preguntas al dueño funcional
 
-| #   | Supuesto                                                                                                                                                                                                                                              | Pregunta                                              |
-| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| S1  | _Descartado._ Se supuso que las líneas idénticas en `detalle_facturas` eran duplicados de carga, pero con todas las filas el 100% de las facturas cuadra con su cabecera y al deduplicar 16.550 (22%) dejan de cuadrar. Se conservan todas las líneas | ¿Por qué se repiten líneas idénticas en una factura?  |
-| S2  | Una orden sin factura no es una inconsistencia por sí sola                                                                                                                                                                                            | ¿Cuál es el plazo esperado entre recepción y factura? |
-| S3  | Diferencias de hasta 1 unidad en importes se deben a redondeo                                                                                                                                                                                         | ¿Cuál es la tolerancia aceptable en los cuadres?      |
-| S4  | El campo `activo` refleja el estado actual del usuario, no el de la fecha de recepción                                                                                                                                                                | ¿Existe la fecha de baja de los usuarios?             |
-| S5  | `admite_recepcion` se usa tal como viene, aunque los bienes tengan 0 y los servicios 1                                                                                                                                                                | ¿Es correcta esta marca o está invertida?             |
-| S6  | Los importes no se suman entre monedas                                                                                                                                                                                                                | ¿Hay una tasa de cambio oficial para el cierre?       |
-| S7  | La fecha de corte es 2026-11-30                                                                                                                                                                                                                       | ¿El cierre a evaluar es el de noviembre de 2026?      |
-| S8  | Una fecha de orden inválida no se corrige por inferencia                                                                                                                                                                                              | ¿Hay otra fuente con la fecha real de la orden?       |
-| S9  | `tuvo_incidencia` nulo con tipo SIN_INCIDENCIA equivale a 0                                                                                                                                                                                           | ¿Es correcta esta imputación?                         |
-| S10 | Solo se usa información conocida a la fecha de corte (`fecha_extraccion`, `fecha_cierre_incidencia`)                                                                                                                                                  | ¿Esas fechas representan cuándo se conoció el dato?   |
+| #   | Supuesto                                                                                                                                                                                                                                              | Pregunta                                                               |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| S1  | _Descartado._ Se supuso que las líneas idénticas en `detalle_facturas` eran duplicados de carga, pero con todas las filas el 100% de las facturas cuadra con su cabecera y al deduplicar 16.550 (22%) dejan de cuadrar. Se conservan todas las líneas | ¿Por qué se repiten líneas idénticas en una factura?                   |
+| S2  | Una orden sin factura no es una inconsistencia por sí sola                                                                                                                                                                                            | ¿Cuál es el plazo esperado entre recepción y factura?                  |
+| S3  | Diferencias de hasta 1 unidad en importes se deben a redondeo                                                                                                                                                                                         | ¿Cuál es la tolerancia aceptable en los cuadres?                       |
+| S4  | El campo `activo` refleja el estado actual del usuario, no el de la fecha de recepción                                                                                                                                                                | ¿Existe la fecha de baja de los usuarios?                              |
+| S5  | `admite_recepcion` se usa tal como viene, aunque los bienes tengan 0 y los servicios 1                                                                                                                                                                | ¿Es correcta esta marca o está invertida?                              |
+| S6  | Los importes no se suman entre monedas                                                                                                                                                                                                                | ¿Hay una tasa de cambio oficial para el cierre?                        |
+| S7  | La fecha de corte es 2026-11-30                                                                                                                                                                                                                       | ¿El cierre a evaluar es el de noviembre de 2026?                       |
+| S8  | Una fecha de orden inválida no se corrige por inferencia                                                                                                                                                                                              | ¿Hay otra fuente con la fecha real de la orden?                        |
+| S9  | `tuvo_incidencia` nulo con tipo SIN_INCIDENCIA equivale a 0                                                                                                                                                                                           | ¿Es correcta esta imputación?                                          |
+| S10 | Solo se usa información conocida a la fecha de corte (`fecha_extraccion`, `fecha_cierre_incidencia`)                                                                                                                                                  | ¿Esas fechas representan cuándo se conoció el dato?                    |
+| S11 | Una recepción se conoce en su `fecha_recepcion` (no hay fecha de carga para recepciones)                                                                                                                                                              | ¿Las recepciones se registran el mismo día en que ocurren?             |
+| S12 | Se excluyen 7 movimientos extraídos antes del corte de facturas cargadas después                                                                                                                                                                      | ¿Puede existir un movimiento contable antes de la carga de su factura? |
 
 ## 8. Ejecución
 
@@ -130,18 +155,20 @@ python -m src.verificar_entorno
 python -m src.perfilar            # genera docs/perfilado_*.csv
 python -m src.integridad          # genera docs/integridad.csv
 python -m src.diagnostico         # evidencia de las decisiones de limpieza
+python -m src.limpieza            # genera data/interim/*.parquet y docs/log_limpieza.csv
 pytest
 ```
 
 ## 9. Uso de IA
 
-| Dónde                                                                | Para qué                                                     | Cómo se validó                                                                                                                                |
-| -------------------------------------------------------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| Estructura del proyecto, `src/config.py`, `src/verificar_entorno.py` | Propuesta de estructura de carpetas y script de verificación | Ejecución local: detecta archivos faltantes y librerías; `pytest` en verde                                                                    |
-| `src/perfilar.py`                                                    | Script de perfilado con DuckDB                               | Ejecutado sobre los 10 CSV; total de 1.320.698 filas, conteos contrastados con `COUNT(*)` manual                                              |
-| Interpretación del perfilado                                         | Lectura de duplicados y llaves                               | Revisión propia de cada hallazgo; decisiones registradas en `docs/bitacora.md`                                                                |
-| `src/integridad.py`                                                  | Diseño de los 34 controles en SQL                            | Ejecución sobre los datos; universos contrastados con el perfilado (p. ej. 383.775 - 250 duplicados = 383.525); hallazgos revisados uno a uno |
-| `src/diagnostico.py`                                                 | Consultas para explicar los hallazgos de integridad          | Resultados revisados uno a uno; p. ej. 6.101 reversos - 2.709 recontabilizaciones = 3.392 descuadres contables                                |
+| Dónde                                                                | Para qué                                                     | Cómo se validó                                                                                                                                                                                                     |
+| -------------------------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Estructura del proyecto, `src/config.py`, `src/verificar_entorno.py` | Propuesta de estructura de carpetas y script de verificación | Ejecución local: detecta archivos faltantes y librerías; `pytest` en verde                                                                                                                                         |
+| `src/perfilar.py`                                                    | Script de perfilado con DuckDB                               | Ejecutado sobre los 10 CSV; total de 1.320.698 filas, conteos contrastados con `COUNT(*)` manual                                                                                                                   |
+| Interpretación del perfilado                                         | Lectura de duplicados y llaves                               | Revisión propia de cada hallazgo; decisiones registradas en `docs/bitacora.md`                                                                                                                                     |
+| `src/integridad.py`                                                  | Diseño de los 34 controles en SQL                            | Ejecución sobre los datos; universos contrastados con el perfilado (p. ej. 383.775 - 250 duplicados = 383.525); hallazgos revisados uno a uno                                                                      |
+| `src/diagnostico.py`                                                 | Consultas para explicar los hallazgos de integridad          | Resultados revisados uno a uno; p. ej. 6.101 reversos - 2.709 recontabilizaciones = 3.392 descuadres contables                                                                                                     |
+| `src/limpieza.py`                                                    | Script de limpieza con log de antes y después                | Cifras contrastadas con integridad (−500, −300, −250, −1); la primera ejecución mostró diferencias de centavos sin filas eliminadas, se identificó como error de punto flotante y se corrigió sumando en `DECIMAL` |
 
 ## 10. Limitaciones y siguiente incremento
 

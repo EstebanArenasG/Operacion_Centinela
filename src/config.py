@@ -24,6 +24,9 @@ FUENTES = [
     "usuarios_areas",
 ]
 
+# Fecha de corte del cierre (supuesto S7). Solo se usa lo conocido hasta esta fecha.
+FECHA_CORTE = "2026-11-30"
+
 PLANTILLA_RESULTADOS = "plantilla_resultados"
 ARCHIVO_RESULTADO = OUTPUT / "resultado_priorizacion.csv"
 

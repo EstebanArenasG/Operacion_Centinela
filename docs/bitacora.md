@@ -57,3 +57,25 @@
 -cambio en diagnostico.py: se compara el detalle completo con una versión sin filas idénticas (detalle_dedup) para conservar la evidencia del diagnóstico C
 -resultado al volver a ejecutar integridad: universo del detalle 130.862, factura ≠ suma de su detalle 0, líneas de detalle sin orden 2.094 (1,60%); las 7 líneas adicionales frente a la primera ejecución (2.087) son líneas sin orden repetidas que antes se perdían al deduplicar
 -resultado al volver a ejecutar diagnóstico: idéntico a la primera ejecución; C1 sigue mostrando 0 descuadres con todas las filas contra 16.550 sin duplicados, así que la evidencia es reproducible
+
+## 2026-11-27 - Limpieza
+
+--script limpieza (src/limpieza.py) se crea para aplicar las decisiones tomadas en integridad y diagnóstico y dejar una foto de los datos tal como se conocían a la fecha de corte; a diferencia de integridad y diagnóstico este script sí modifica los datos, y cada paso guarda en docs/log_limpieza.csv las filas y los totales de cantidades e importes antes y después para demostrar que ninguna cifra cambia sin motivo; la fecha de corte se define en config.py (FECHA_CORTE = 2026-11-30) para cambiarla en un solo lugar en una ejecución recurrente; tiene 7 pasos:
+-1 carga: lee los CSV tal cual vienen
+-2 trim: quita espacios al inicio y final de todos los textos; va antes de deduplicar porque dos filas que solo difieren en un espacio son la misma
+-3 duplicados: SELECT DISTINCT en todas las tablas excepto detalle_facturas (S1 descartado)
+-4 llaves: si alguna llave queda repetida el flujo se detiene con un error, para garantizar que los cruces no dupliquen importes
+-5 campos: la fecha de orden inválida queda nula y marcada (se conserva el texto original en fecha_orden_texto), se imputa tuvo_incidencia = 0 en el caso nulo, se marcan las facturas anuladas y se marca si cada incidencia estaba cerrada al corte
+-6 fecha de corte: se eliminan las recepciones posteriores al corte, las facturas cargadas al sistema después del corte con sus líneas, y los movimientos extraídos después del corte o de facturas excluidas; las incidencias no se filtran sino que se marcan con cerrada_al_corte, porque las de enero a septiembre sirven como resultado real para validar las reglas
+-7 guardar: cada tabla limpia se escribe en data/interim en formato Parquet (columnar, comprimido y con tipos)
+
+--decisión técnica: los totales de control se suman en DECIMAL(38,2) y no en DOUBLE; en la primera ejecución con DOUBLE aparecieron cambios de -0,30 en facturas y -0,13 en movimientos en el paso de duplicados sin que se eliminara ninguna fila; no era un error de datos sino de punto flotante: la suma de DOUBLE depende del orden de las filas y el DISTINCT las reordena; con DECIMAL la suma es exacta y esas diferencias falsas desaparecen
+
+--resultados limpieza:
+-trim: 1 solo valor con espacios (" OC00000445"), no había otros
+-duplicados: incidencias -500, posiciones -250, proveedores -1, recepciones -300; los duplicados sí inflaban cifras: las 250 posiciones sumaban 6.601 unidades y 48.559 millones, las 300 recepciones 5.992,14 unidades
+-llaves: todas únicas, el flujo no se detuvo
+-fecha de corte: recepciones 365.124 -> 312.522 (-52.602), facturas 75.000 -> 59.119 (-15.881), detalle 130.862 -> 103.119 (-27.743), movimientos 83.810 -> 59.472 (-24.338); órdenes siguen en 150.000 (ninguna posterior al corte, la de fecha inválida se conserva)
+-control de cuadre: en la carga el total de facturas (14.303.237.672.637,70) es idéntico al de su detalle, y el corte excluyó exactamente el mismo valor de cabeceras y de líneas (3.020.067.656.810,14), así que el 100% de las facturas que quedan sigue cuadrando
+-marcas: 1 orden con fecha inválida, 1 incidencia imputada, 2.849 facturas anuladas al corte (eran 3.664; las otras 815 se cargaron después del corte), 19.364 incidencias cerradas al corte de 21.574 (las 2.210 restantes no se pueden usar en el historial del proveedor)
+-hallazgo: 7 movimientos se extrajeron antes del corte pero pertenecen a facturas cargadas después; al quitarlos el importe sube 783.712.660,55, así que eran reversos; son pocos pero es raro que la contabilidad registre algo de una factura que todavía no estaba en el sistema (pregunta S12)
