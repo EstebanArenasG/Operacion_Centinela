@@ -9,7 +9,6 @@ Uso:
 import duckdb
 import pandas as pd
 
-from src.config import ruta_fuente
 from src.integridad import cargar_sin_duplicados
 
 DIAGNOSTICOS = {
@@ -33,21 +32,21 @@ DIAGNOSTICOS = {
 
     # C. 22% de facturas no cuadra con su detalle: ¿lo causa quitar duplicados?
     "C1. descuadre factura vs detalle: con y sin quitar duplicados":
-        "WITH crudo AS (SELECT id_factura, SUM(valor_linea) AS s FROM detalle_crudo GROUP BY ALL), "
-        "limpio AS (SELECT id_factura, SUM(valor_linea) AS s FROM detalle_facturas GROUP BY ALL) "
+        "WITH crudo AS (SELECT id_factura, SUM(valor_linea) AS s FROM detalle_facturas GROUP BY ALL), "
+        "limpio AS (SELECT id_factura, SUM(valor_linea) AS s FROM detalle_dedup GROUP BY ALL) "
         "SELECT "
         "SUM((abs(f.valor_factura - c.s) > 1)::INT) AS descuadres_detalle_crudo, "
         "SUM((abs(f.valor_factura - l.s) > 1)::INT) AS descuadres_detalle_sin_duplicados "
         "FROM facturas f JOIN crudo c USING (id_factura) JOIN limpio l USING (id_factura)",
     "C2. descuadre factura vs detalle: razón valor_factura / suma_detalle (más frecuentes)":
         "SELECT round(f.valor_factura / d.s, 3) AS razon, COUNT(*) AS facturas "
-        "FROM facturas f JOIN (SELECT id_factura, SUM(valor_linea) AS s FROM detalle_facturas GROUP BY ALL) d "
+        "FROM facturas f JOIN (SELECT id_factura, SUM(valor_linea) AS s FROM detalle_dedup GROUP BY ALL) d "
         "USING (id_factura) WHERE abs(f.valor_factura - d.s) > 1 "
         "GROUP BY ALL ORDER BY facturas DESC LIMIT 10",
     "C3. descuadre factura vs detalle por estado de factura":
         "SELECT f.estado_factura, COUNT(*) AS facturas, "
         "SUM((abs(f.valor_factura - d.s) > 1)::INT) AS con_descuadre "
-        "FROM facturas f JOIN (SELECT id_factura, SUM(valor_linea) AS s FROM detalle_facturas GROUP BY ALL) d "
+        "FROM facturas f JOIN (SELECT id_factura, SUM(valor_linea) AS s FROM detalle_dedup GROUP BY ALL) d "
         "USING (id_factura) GROUP BY ALL ORDER BY 1",
 
     # D. 3.392 facturas no cuadran con contabilidad = 6.101 reversos - 2.709 recontabilizaciones.
@@ -77,13 +76,11 @@ DIAGNOSTICOS = {
 
 def main() -> None:
     con = duckdb.connect()
-    print("Cargando fuentes sin duplicados exactos...")
+    print("Cargando fuentes...")
     cargar_sin_duplicados(con)
-    # Copia del detalle CON duplicados, solo para el diagnóstico C1
-    con.execute(
-        "CREATE OR REPLACE VIEW detalle_crudo AS SELECT * FROM "
-        f"read_csv_auto('{ruta_fuente('detalle_facturas').as_posix()}', sample_size=-1)"
-    )
+    # detalle_facturas se carga completo (NO_DEDUPLICAR). Para los diagnósticos C
+    # se crea una versión sin filas idénticas y se comparan ambas.
+    con.execute("CREATE OR REPLACE VIEW detalle_dedup AS SELECT DISTINCT * FROM detalle_facturas")
 
     pd.set_option("display.width", 220)
     for titulo, sql in DIAGNOSTICOS.items():

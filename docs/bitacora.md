@@ -39,6 +39,8 @@
 -muestras: hay 3 monedas (COP, USD, EUR) sin tasa de cambio; la cuenta 240800 (cuentas por pagar) sí está en el catálogo; los bienes (inventarios, equipos) tienen admite_recepcion = 0 y los servicios 1, contrario a lo esperado; las órdenes llegan hasta 2026-11-30 y las demás fuentes hasta 2027
 -pendiente por diagnosticar: el 22% de descuadre entre factura y detalle es demasiado alto para ser un error sembrado; revisar si lo causa quitar los duplicados del detalle (supuesto S1)
 
+## 2026-11-26 - Diagnóstico de hallazgos
+
 --script diagnostico (src/diagnostico.py) se crea para responder las preguntas concretas que dejaron los controles de integridad antes de decidir la limpieza; no corrige nada, usa las mismas tablas sin duplicados y revisa 6 puntos:
 -A id_orden: el id raro es " OC00000445" con un espacio al inicio; sin el espacio mide 10 y sus 4 posiciones huérfanas cruzan, así que es la misma orden que no cruzaba consigo misma; decisión: TRIM a los ids en limpieza
 -B fecha inválida: la orden OC00000334 tiene fecha 2026-13-05, entrega prevista 2026-07-24 y recepción 2026-07-23; invertir día y mes daría mayo, pero la orden no tiene historial (todas las de enero a septiembre sí lo tienen), y si fuera de octubre o noviembre la recepción sería anterior a la orden; decisión: no adivinar, dejar la fecha nula y marcarla como señal para revisión
@@ -47,3 +49,11 @@
 -E universo: todas las órdenes de enero a septiembre tienen historial y ninguna de octubre ni noviembre (27.183 + 1 con fecha inválida = 27.184); decisión: fecha de corte 2026-11-30, priorizar las órdenes de octubre y noviembre y usar las de enero a septiembre para validar las reglas
 -F incidencia nula: la orden OC00000067 tiene tuvo_incidencia nulo, pero tipo SIN_INCIDENCIA y estado NO_APLICA; decisión: imputar 0
 -información futura: los movimientos y las incidencias tienen fechas hasta 2027; solo se usará lo conocido a la fecha de corte (fecha_extraccion y fecha_cierre_incidencia <= 2026-11-30)
+
+## 2026-11-26 - Fix: detalle_facturas no se deduplica
+
+--fix detalle_facturas: se descarta el supuesto S1; un duplicado se declara con evidencia y no por apariencia. En recepciones, posiciones, proveedores e incidencias la fila repetida repite su llave, por lo que es una carga doble y se elimina. En detalle_facturas no hay llave de línea y la cabecera de la factura funciona como total de control: con todas las filas el 100% de las facturas cuadra, sin ellas se rompe el 22%. Si se hubiera deduplicado a ciegas, se habría subestimado el facturado y se habrían marcado 16.550 facturas como falsos descuadres
+-cambio en integridad.py: se agrega NO_DEDUPLICAR = {"detalle_facturas"}, de modo que el detalle se carga completo
+-cambio en diagnostico.py: se compara el detalle completo con una versión sin filas idénticas (detalle_dedup) para conservar la evidencia del diagnóstico C
+-resultado al volver a ejecutar integridad: universo del detalle 130.862, factura ≠ suma de su detalle 0, líneas de detalle sin orden 2.094 (1,60%); las 7 líneas adicionales frente a la primera ejecución (2.087) son líneas sin orden repetidas que antes se perdían al deduplicar
+-resultado al volver a ejecutar diagnóstico: idéntico a la primera ejecución; C1 sigue mostrando 0 descuadres con todas las filas contra 16.550 sin duplicados, así que la evidencia es reproducible

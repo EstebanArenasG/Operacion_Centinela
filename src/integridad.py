@@ -1,6 +1,7 @@
 """Paso 2: integridad referencial y coherencia básica entre fuentes.
 
-Trabaja sobre los datos SIN duplicados exactos (decisión S1 del README).
+Trabaja sobre los datos SIN duplicados exactos, excepto detalle_facturas,
+cuyas filas idénticas son legítimas (ver NO_DEDUPLICAR y supuesto S1 del README).
 Cada control cuenta los casos que lo incumplen frente al universo de su tabla.
 
 Uso:
@@ -22,9 +23,9 @@ CONTROLES = [
     # --- Llaves (después de quitar duplicados exactos) ---
     ("Llave", "proveedores: id_proveedor repetido", "proveedores",
      "SELECT COUNT(*) - COUNT(DISTINCT id_proveedor) FROM proveedores"),
-    ("Llave", "posiciones_orden: (id_orden, posicion) repetido", "posiciones_orden",
+     ("Llave", "posiciones_orden: (id_orden, posicion) repetido", "posiciones_orden",
      ("SELECT COUNT(*) FROM (SELECT id_orden, posicion FROM posiciones_orden "
-     "GROUP BY ALL HAVING COUNT(*) > 1)")),
+      "GROUP BY ALL HAVING COUNT(*) > 1)")),
     ("Llave", "recepciones: id_recepcion repetido", "recepciones",
      "SELECT COUNT(*) - COUNT(DISTINCT id_recepcion) FROM recepciones"),
     ("Llave", "incidencias_historicas: id_orden repetido", "incidencias_historicas",
@@ -36,7 +37,7 @@ CONTROLES = [
     ("Formato", "ordenes_compra: fecha_orden no es fecha válida AAAA-MM-DD", "ordenes_compra",
      f"SELECT COUNT(*) FROM ordenes_compra o WHERE {FECHA_ORDEN} IS NULL"),
 
-     # --- Huérfanos / integridad referencial ---
+    # --- Huérfanos / integridad referencial ---
     ("Huérfano", "posiciones sin orden en ordenes_compra", "posiciones_orden",
      ("SELECT COUNT(*) FROM posiciones_orden p WHERE NOT EXISTS "
       "(SELECT 1 FROM ordenes_compra o WHERE o.id_orden = p.id_orden)")),
@@ -74,7 +75,7 @@ CONTROLES = [
      ("SELECT COUNT(*) FROM movimientos_contables m WHERE NOT EXISTS "
       "(SELECT 1 FROM catalogo_cuentas c WHERE c.cuenta_contable = m.cuenta_contable)")),
 
-     # --- Coherencia de negocio ---
+# --- Coherencia de negocio ---
     ("Coherencia", "posiciones: valor_posicion ≠ cantidad * valor_unitario (dif > 1)", "posiciones_orden",
      ("SELECT COUNT(*) FROM posiciones_orden "
       "WHERE abs(valor_posicion - cantidad_pedida * valor_unitario) > 1")),
@@ -111,7 +112,7 @@ CONTROLES = [
      ("SELECT COUNT(*) FROM (SELECT nombre_proveedor FROM proveedores "
       "GROUP BY ALL HAVING COUNT(DISTINCT id_proveedor) > 1)")),
 
-# --- Control interno ---
+    # --- Control interno ---
     ("Control", "recepción registrada por el mismo usuario que solicitó la orden", "recepciones",
      ("SELECT COUNT(*) FROM recepciones r JOIN ordenes_compra o USING (id_orden) "
       "WHERE r.usuario_recepcion = o.id_usuario_solicitante")),
@@ -119,7 +120,7 @@ CONTROLES = [
      ("SELECT COUNT(*) FROM recepciones r JOIN usuarios_areas u "
       "ON u.id_usuario = r.usuario_recepcion WHERE u.activo = 0")),
 
-# --- Contexto (no son errores, ayudan a entender el caso) ---
+    # --- Contexto (no son errores, ayudan a entender el caso) ---
     ("Contexto", "órdenes sin registro en incidencias_historicas", "ordenes_compra",
      ("SELECT COUNT(*) FROM ordenes_compra o WHERE NOT EXISTS "
       "(SELECT 1 FROM incidencias_historicas i WHERE i.id_orden = o.id_orden)")),
@@ -157,19 +158,31 @@ MUESTRAS = {
         "UNION ALL SELECT 'incidencias.fecha_cierre', MIN(fecha_cierre_incidencia), MAX(fecha_cierre_incidencia) FROM incidencias_historicas",
 }
 
+# Fuentes cuyas filas idénticas son legítimas y NO se deduplican.
+# detalle_facturas no tiene llave de línea, y el diagnóstico C1 demostró que con
+# todas sus filas el 100% de las facturas cuadra con su cabecera; al quitar las
+# filas idénticas, 16.550 facturas (22%) dejan de cuadrar. Ver docs/bitacora.md.
+NO_DEDUPLICAR = {"detalle_facturas"}
+
+
 def cargar_sin_duplicados(con: duckdb.DuckDBPyConnection) -> None:
-    """Carga cada CSV como tabla en memoria quitando duplicados exactos.
+    """Carga cada CSV como tabla en memoria quitando duplicados exactos,
+    salvo las fuentes de NO_DEDUPLICAR.
+    En las demás fuentes el duplicado está probado: repite su llave
+    (id_recepcion, id_proveedor, (id_orden, posicion), id_orden).
     fecha_orden se deja como texto a propósito, porque trae valores inválidos."""
     for f in FUENTES:
+        distinct = "" if f in NO_DEDUPLICAR else "DISTINCT"
         con.execute(
-            f"CREATE OR REPLACE TABLE {f} AS SELECT DISTINCT * FROM "
+            f"CREATE OR REPLACE TABLE {f} AS SELECT {distinct} * FROM "
             f"read_csv_auto('{ruta_fuente(f).as_posix()}', sample_size=-1)"
         )
+
 
 def main() -> None:
     DOCS.mkdir(exist_ok=True)
     con = duckdb.connect()
-    print("Cargando fuentes sin duplicados exactos...")
+    print("Cargando fuentes...")
     cargar_sin_duplicados(con)
 
     filas = []
@@ -196,6 +209,7 @@ def main() -> None:
         print(con.execute(sql).df().to_string(index=False))
 
     print(f"\nControles guardados en {DOCS / 'integridad.csv'}")
+
 
 if __name__ == "__main__":
     main()
