@@ -41,11 +41,13 @@ Volumen total: _1.320.698 registros_ en 10 fuentes.
 
 Implicación: las fuentes de eventos se _agregan a nivel de posición antes de unirlas_, para que el cruce no multiplique filas.
 
-**Universo y fecha de corte.** Todas las órdenes de enero a septiembre de 2026 tienen registro en `incidencias_historicas` y ninguna de octubre o noviembre. Por eso:
+_Universo y fecha de corte._ Todas las órdenes de enero a septiembre de 2026 tienen registro en `incidencias_historicas` y ninguna de octubre o noviembre. Por eso:
 
 - Fecha de corte: **2026-11-30** (cierre de noviembre).
 - Órdenes a priorizar: **27.184** de octubre y noviembre.
 - Órdenes de enero a septiembre (122.816): sirven para validar las reglas contra su incidencia real (tasa base 17,57%).
+
+_Tabla analítica_ (`src/tabla_analitica.py`): una fila por orden (150.000). Cada fuente se agrega a nivel de posición u orden antes de unirse, de modo que ningún JOIN multiplica filas. Grupo `PRIORIZAR` (27.184 órdenes sin historial) y `VALIDACION` (122.816 con resultado conocido).
 
 ## 4. Calidad de datos y tratamiento
 
@@ -127,6 +129,8 @@ _Pendiente._
 
 `src/limpieza.py` registra en cada paso las filas y los totales de cantidades e importes antes y después. Los totales se suman en `DECIMAL(38,2)`, porque con `DOUBLE` la suma depende del orden de las filas y aparecían diferencias falsas de centavos. Control de cuadre: el total de facturas es idéntico al de su detalle en la carga, y el corte excluye exactamente el mismo valor de cabeceras y de líneas (3.020.067.656.810,14). Si alguna llave queda repetida después de limpiar, el flujo se detiene.
 
+La tabla analítica se valida con 7 controles de cuadre contra las fuentes (filas, unicidad, cantidad y valor pedidos, cantidad recibida, valor facturado vigente y pares factura-orden). Todos cuadran exactamente; si alguno falla, el flujo se detiene.
+
 ## 7. Supuestos y preguntas al dueño funcional
 
 | #   | Supuesto                                                                                                                                                                                                                                              | Pregunta                                                               |
@@ -135,7 +139,7 @@ _Pendiente._
 | S2  | Una orden sin factura no es una inconsistencia por sí sola                                                                                                                                                                                            | ¿Cuál es el plazo esperado entre recepción y factura?                  |
 | S3  | Diferencias de hasta 1 unidad en importes se deben a redondeo                                                                                                                                                                                         | ¿Cuál es la tolerancia aceptable en los cuadres?                       |
 | S4  | El campo `activo` refleja el estado actual del usuario, no el de la fecha de recepción                                                                                                                                                                | ¿Existe la fecha de baja de los usuarios?                              |
-| S5  | `admite_recepcion` se usa tal como viene, aunque los bienes tengan 0 y los servicios 1                                                                                                                                                                | ¿Es correcta esta marca o está invertida?                              |
+| S5  | **Resuelto.** `admite_recepcion` no se usa en las reglas: las posiciones con 0 y con 1 tienen el mismo porcentaje de recepción (67,6%)                                                                                                                | ¿Qué representa realmente esta marca?                                  |
 | S6  | Los importes no se suman entre monedas                                                                                                                                                                                                                | ¿Hay una tasa de cambio oficial para el cierre?                        |
 | S7  | La fecha de corte es 2026-11-30                                                                                                                                                                                                                       | ¿El cierre a evaluar es el de noviembre de 2026?                       |
 | S8  | Una fecha de orden inválida no se corrige por inferencia                                                                                                                                                                                              | ¿Hay otra fuente con la fecha real de la orden?                        |
@@ -156,6 +160,7 @@ python -m src.perfilar            # genera docs/perfilado_*.csv
 python -m src.integridad          # genera docs/integridad.csv
 python -m src.diagnostico         # evidencia de las decisiones de limpieza
 python -m src.limpieza            # genera data/interim/*.parquet y docs/log_limpieza.csv
+python -m src.tabla_analitica     # genera data/interim/tabla_analitica.parquet y docs/senales_validacion.csv
 pytest
 ```
 
@@ -169,6 +174,7 @@ pytest
 | `src/integridad.py`                                                  | Diseño de los 34 controles en SQL                            | Ejecución sobre los datos; universos contrastados con el perfilado (p. ej. 383.775 - 250 duplicados = 383.525); hallazgos revisados uno a uno                                                                      |
 | `src/diagnostico.py`                                                 | Consultas para explicar los hallazgos de integridad          | Resultados revisados uno a uno; p. ej. 6.101 reversos - 2.709 recontabilizaciones = 3.392 descuadres contables                                                                                                     |
 | `src/limpieza.py`                                                    | Script de limpieza con log de antes y después                | Cifras contrastadas con integridad (−500, −300, −250, −1); la primera ejecución mostró diferencias de centavos sin filas eliminadas, se identificó como error de punto flotante y se corrigió sumando en `DECIMAL` |
+| `src/tabla_analitica.py`                                             | Diseño de la tabla por orden y medición de señales           | 7 controles de cuadre exactos contra las fuentes; señales evaluadas con lift sobre órdenes con resultado conocido, descartando las de pocos casos                                                                  |
 
 ## 10. Limitaciones y siguiente incremento
 

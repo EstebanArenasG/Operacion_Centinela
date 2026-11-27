@@ -79,3 +79,20 @@
 -control de cuadre: en la carga el total de facturas (14.303.237.672.637,70) es idéntico al de su detalle, y el corte excluyó exactamente el mismo valor de cabeceras y de líneas (3.020.067.656.810,14), así que el 100% de las facturas que quedan sigue cuadrando
 -marcas: 1 orden con fecha inválida, 1 incidencia imputada, 2.849 facturas anuladas al corte (eran 3.664; las otras 815 se cargaron después del corte), 19.364 incidencias cerradas al corte de 21.574 (las 2.210 restantes no se pueden usar en el historial del proveedor)
 -hallazgo: 7 movimientos se extrajeron antes del corte pero pertenecen a facturas cargadas después; al quitarlos el importe sube 783.712.660,55, así que eran reversos; son pocos pero es raro que la contabilidad registre algo de una factura que todavía no estaba en el sistema (pregunta S12)
+
+## 2026-11-27 - Tabla analítica
+
+--script tabla_analitica (src/tabla_analitica.py) construye una fila por orden uniendo todas las fuentes limpias sin multiplicar filas: cada fuente se agrega primero a la granularidad de la unión (posición u orden) y solo después se une; en cada JOIN al menos un lado tiene una fila por llave
+-nivel posición: posiciones + recepciones agregadas + facturas vigentes agregadas, las tres a nivel id_orden + posicion
+-nivel orden: three-way match (pedido vs recibido vs facturado), usuarios de recepción, situación contable de las facturas (pares únicos factura-orden), historial de incidencias del proveedor y datos del proveedor y del solicitante
+-solo las facturas vigentes cuentan como facturado; una anulada que sigue contabilizada es una señal
+-historial del proveedor sin información futura: solo incidencias cerradas antes de la fecha de cada orden y antes del corte
+-grupo: PRIORIZAR si la orden no tiene registro de incidencia (27.184), VALIDACION si lo tiene (122.816, tasa 17,57%)
+-7 controles de cuadre contra las fuentes, todos exactos: filas 150.000, id_orden único, cantidad pedida 9.784.193, valor pedido 79.377.684.968.083,43, cantidad recibida 6.543.978,81, valor facturado vigente 10.713.352.704.765,34, pares factura-orden 58.177; si alguno no cuadra el script se detiene
+--S5 resuelto: las posiciones con admite_recepcion 0 y 1 tienen el mismo porcentaje de recepción (67,6%) y de factura (17,2%); la marca no refleja el proceso, así que las reglas no se condicionarán a ella
+--medición de 27 señales con las órdenes de validación (lift = tasa de incidencia con señal / tasa base):
+-útiles: facturado_mayor_pedido (19,6% de sobrefacturación contra 1,5% de base, 13 veces), factura_sin_recepcion y recepcion_vencida (recepción incompleta 2,3 y 2,1 veces), facturado_mayor_recibido, proveedor_inexistente (registro tardío 38,7% contra 8,7%, pocos casos) y señales contables con asociación leve (1,2)
+-no útiles (lift cercano a 1 o menor): riesgo del maestro, proveedor bloqueado, historial del proveedor, proveedor nuevo, valor alto, solicitante nuevo, usuario inactivo y mismo solicitante que recibe; la segregación de funciones se mantiene como control, no como predictor
+-sin casos: desviación de precio (la sobrefacturación es por cantidad, no por precio), carga tardía mayor a 30 días (umbral mal elegido), factura o recepción antes de la orden y sobre-recepción
+-señales con muy pocos casos no son evidencia (recepcion_no_positiva: lift 5,69 con 1 orden)
+-pendiente: ninguna señal captura bien el registro tardío (8,7%, el tipo más frecuente); se explorarán demoras entre eventos
