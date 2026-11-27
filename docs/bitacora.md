@@ -110,3 +110,18 @@
 --nuevas señales: facturado_mayor_pedido_orden (lift 2,45; 40,6% de sobrefacturación contra 1,5% de base, la mejor señal) y recepcion_incompleta_orden (recibido/pedido < 0,65 en posiciones vencidas; lift 1,61; 24,2% de recepción incompleta contra 7,4%); la versión por posición (lift 1,28) aporta menos y no se usa
 --gracia de 30 días: recepcion_incompleta_orden marcaba el 44% de las órdenes a priorizar contra el 30% en validación, porque la primera recepción llega en mediana unos 25 días después de la entrega prevista; ahora una posición solo se evalúa si su entrega venció hace más de 30 días (GRACIA_RECEPCION_DIAS)
 --los 7 controles de cuadre siguen exactos
+
+## 2026-11-27 - Puntaje de prioridad
+
+--script puntaje (src/puntaje.py): tarjeta de puntos explicable; los puntos de cada señal salen de los datos (10 x ln(lift)) calculados solo con las órdenes de enero a junio y probados con las de julio a septiembre, que el cálculo no vio (validación temporal)
+-señales de riesgo: suman si tienen al menos 30 casos y lift de 1,10 o más; puntos: facturado > pedido 9, recepción incompleta 5, facturado > recibido 4, factura sin recepción 4, pagada sin contabilizar 2, anulada contabilizada 2, reproceso 2, pendiente sin contabilizar 1
+-señales de integridad (proveedor inexistente, factura de proveedor inexistente, fecha inválida, recepción no positiva): nivel ALTO siempre, sin importar el lift
+-controles internos (mismo solicitante, usuario inactivo): lift de 0,84, no suman puntos pero aparecen en la explicación
+-niveles: ALTO (9 puntos o más, o alerta de integridad), MEDIO (4 a 8), BAJO (1 a 3), SIN SEÑALES; puntaje_prioridad = puntos x (1 + percentil de valor en su moneda), así que a igual riesgo va primero la orden de mayor valor
+--evaluación en julio a septiembre (41.310 órdenes, base 17,67%):
+-ALTO 10% de las órdenes con 28,8% de incidencias (1,63 veces); MEDIO 28% con 24,0%; BAJO 5% con 15,1%; SIN SEÑALES 57% con 12,8%; la tasa baja en orden de un nivel al siguiente
+-captura de sobrefacturación: 73% en el top 10% y 78% en el top 20%; recepción incompleta: 42% en el top 20% y 70% en el top 30%; registro tardío: 10% en el top 20% (no predecible, S13)
+-sobre las incidencias predecibles (sobrefacturación y recepción incompleta), el top 20% captura el 48% y el top 30% el 71%
+-pesos estables: el lift en calibración es casi igual al del periodo completo (2,49 contra 2,45 en la señal principal)
+-BAJO queda por debajo de la base: las señales contables solas no anticipan incidencias de compras, pero se mantienen porque son ajustes del cierre
+--resultado (27.184 órdenes de octubre y noviembre): ALTO 1.094, MEDIO 2.671, BAJO 280, SIN SEÑALES 23.139; la razón principal más frecuente es recepción incompleta vencida (2.815); hay menos señales que en validación porque las órdenes son recientes y muchas aún no tienen facturas ni recepciones vencidas

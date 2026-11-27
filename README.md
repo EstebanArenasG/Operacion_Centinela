@@ -123,7 +123,32 @@ _Ajustes de reglas:_ no se usa `admite_recepcion` (S5). La recepción incompleta
 
 ## 5. Método de priorización
 
-_Pendiente._
+_Tarjeta de puntos explicable_ (`src/puntaje.py`). Se eligió sobre machine learning porque cada punto se puede explicar a negocio y los datos muestran pocas señales con efecto claro.
+
+- _Puntos por señal = 10 × ln(lift)_, calculados solo con órdenes de enero a junio. Una señal suma si tiene al menos 30 casos y un lift de 1,10 o más.
+- _Integridad del dato_ (proveedor inexistente, fecha inválida, recepción no positiva): siempre nivel ALTO.
+- _Controles internos_ (mismo solicitante, usuario inactivo): no predicen incidencias (lift 0,84); se informan sin sumar puntos.
+- _Niveles:_ ALTO ≥ 9 puntos o alerta de integridad; MEDIO 4 a 8; BAJO 1 a 3; SIN SEÑALES.
+- _Materialidad:_ `puntaje_prioridad = puntos × (1 + percentil de valor en su moneda)`.
+
+| Señal                        | Lift (ene-jun) | Puntos |
+| ---------------------------- | -------------- | ------ |
+| Facturado supera lo pedido   | 2,49           | 9      |
+| Recepción incompleta vencida | 1,69           | 5      |
+| Factura sin recepción        | 1,56           | 4      |
+| Facturado supera lo recibido | 1,52           | 4      |
+| Señales contables            | 1,11 a 1,23    | 1 a 2  |
+
+_Evaluación en julio a septiembre_ (órdenes no usadas para los pesos, base 17,67%):
+
+| Nivel       | % órdenes | Tasa de incidencia | Lift |
+| ----------- | --------- | ------------------ | ---- |
+| ALTO        | 10%       | 28,8%              | 1,63 |
+| MEDIO       | 28%       | 24,0%              | 1,36 |
+| BAJO        | 5%        | 15,1%              | 0,85 |
+| SIN SEÑALES | 57%       | 12,8%              | 0,73 |
+
+El top 10% captura el 73% de las sobrefacturaciones; el top 30%, el 70% de las recepciones incompletas. Sobre las incidencias predecibles, el top 30% captura el 71%. El registro tardío no es predecible con estos datos (S13).
 
 ## 6. Controles y validación
 
@@ -164,6 +189,7 @@ python -m src.integridad          # genera docs/integridad.csv
 python -m src.diagnostico         # evidencia de las decisiones de limpieza
 python -m src.limpieza            # genera data/interim/*.parquet y docs/log_limpieza.csv
 python -m src.tabla_analitica     # genera data/interim/tabla_analitica.parquet y docs/senales_validacion.csv
+python -m src.puntaje             # genera output/resultado_priorizacion.csv
 pytest
 ```
 
@@ -179,6 +205,7 @@ pytest
 | `src/limpieza.py`                                                    | Script de limpieza con log de antes y después                | Cifras contrastadas con integridad (−500, −300, −250, −1); la primera ejecución mostró diferencias de centavos sin filas eliminadas, se identificó como error de punto flotante y se corrigió sumando en `DECIMAL` |
 | `src/tabla_analitica.py`                                             | Diseño de la tabla por orden y medición de señales           | 7 controles de cuadre exactos contra las fuentes; señales evaluadas con lift sobre órdenes con resultado conocido, descartando las de pocos casos                                                                  |
 | `src/explorar_tiempos.py`                                            | Exploración por deciles de demoras y magnitudes              | Umbrales elegidos sobre las tablas de deciles; el umbral de 0,65 coincide con el corte observado (0% por encima de 0,642)                                                                                          |
+| `src/puntaje.py`                                                     | Tarjeta de puntos, evaluación y explicaciones                | Pesos calculados con ene-jun y evaluados con jul-sep; lógica probada con datos sintéticos antes de ejecutarla; explicaciones revisadas en el top 5 y una frase confusa corregida                                   |
 
 ## 10. Limitaciones y siguiente incremento
 
