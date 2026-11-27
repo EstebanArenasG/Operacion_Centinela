@@ -1,0 +1,10 @@
+## 2026-11-26 - Estructura del proyecto
+
+-se crea la estrucutra del proyecto, las diferentes carpetas a utilizar, los primeros scripts:
+--config se crea el script de configuracion para todo el tema de rutas, para que funcione independientemente de donde se ejecute el programa y tambien para que todo este ordenado dentro del repositorio.
+--test de la estrucutra del proyecto para verificar que la estructura se creo correctamente y todas las carpetas y archivos se encuentran ordenados donde corresponden.
+--verificar entorno para comprobar que el entorno de python funciona correctamente y para comprobar que se instalaron todas las librerias correctamente del archivo requirements.txt dentro del entorno creado.
+--se agrega el archivo de Bitacora.doc para ir tomando apuntes de lo que voy haciendo a nivel muy general para posteriormente resumir la informacion para el README
+--se agrega el script de perfilar, usamos DuckDB para procesar los 1,3 millones de registros sin sobrecargar la memoria de nuestro computador, con este script puedo darme cuenta de toda la informacion de los archivos de excel o las tablas, esta es la informacion:
+(número de filas y columnas, tipo inferido, % de nulos, valores distintos, mínimo y máximo por columna, candidatas a llave (columnas con tantos distintos como filas), filas duplicadas completas), creando 2 archivos .csv al final para poder hacer las validaciones respectivas y comprobar que están los datos correctos.
+--Actualizo el README con estos nuevos avances.
