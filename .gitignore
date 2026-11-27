@@ -1,0 +1,31 @@
+# Datos: nunca se suben al repositorio
+data/raw/*
+data/interim/*
+!data/raw/.gitkeep
+!data/interim/.gitkeep
+*.csv
+*.parquet
+*.duckdb
+*.duckdb.wal
+
+# La salida final se regenera ejecutando el flujo
+output/*
+!output/.gitkeep
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Editores y sistema
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Credenciales
+.env
