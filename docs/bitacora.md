@@ -96,3 +96,10 @@
 -sin casos: desviación de precio (la sobrefacturación es por cantidad, no por precio), carga tardía mayor a 30 días (umbral mal elegido), factura o recepción antes de la orden y sobre-recepción
 -señales con muy pocos casos no son evidencia (recepcion_no_positiva: lift 5,69 con 1 orden)
 -pendiente: ninguna señal captura bien el registro tardío (8,7%, el tipo más frecuente); se explorarán demoras entre eventos
+
+## 2026-11-27 - Exploración de tiempos y magnitudes
+
+--script explorar_tiempos (src/explorar_tiempos.py) mide 10 variables de demora y magnitud por orden y muestra, por decil, la tasa de cada tipo de incidencia en las órdenes de validación, para elegir umbrales con evidencia
+-recepción incompleta: con recibido/pedido menor a 0,642 la tasa es 19-28% (base 7,4%) y por encima es 0%; se define el umbral 0,65, aplicado solo a posiciones con entrega prevista vencida, para no marcar órdenes recientes que todavía no debían recibirse
+-sobrefacturación: en el decil más alto de facturado/pedido (0,75 a 4,75) la tasa es 13,5% contra 1,5% de base
+-registro tardío: ninguna de las 8 demoras probadas lo explica (tasa plana de 7,5% a 10% en todos los deciles); solo aparece en órdenes recibidas completas; se documenta como limitación y pregunta (S13)
