@@ -9,7 +9,7 @@
 ## 2. Arquitectura
 
 Flujo previsto:
-`CSV originales → perfilado → integridad → limpieza → tabla analítica → reglas y puntaje → resultado_priorizacion.csv`
+`CSV originales → perfilado → integridad → diagnóstico → limpieza → tabla analítica → reglas y puntaje → resultado_priorizacion.csv`
 
 Se usa _DuckDB_ para leer los CSV en streaming y hacer agregaciones con SQL sin cargar los 1,32 millones de registros en memoria con pandas.
 
@@ -40,6 +40,12 @@ Volumen total: _1.320.698 registros_ en 10 fuentes.
 | catalogo_cuentas       | 10      | `cuenta_contable`                                  | Maestro              |
 
 Implicación: las fuentes de eventos se _agregan a nivel de posición antes de unirlas_, para que el cruce no multiplique filas.
+
+**Universo y fecha de corte.** Todas las órdenes de enero a septiembre de 2026 tienen registro en `incidencias_historicas` y ninguna de octubre o noviembre. Por eso:
+
+- Fecha de corte: **2026-11-30** (cierre de noviembre).
+- Órdenes a priorizar: **27.184** de octubre y noviembre.
+- Órdenes de enero a septiembre (122.816): sirven para validar las reglas contra su incidencia real (tasa base 17,57%).
 
 ## 4. Calidad de datos y tratamiento
 
@@ -72,6 +78,24 @@ _Resultados de integridad_ (34 controles, detalle en `docs/integridad.csv`). Sol
 
 Las 4 llaves quedan únicas tras quitar duplicados y no hay huérfanos en cuentas, movimientos ni recepciones.
 
+_Diagnóstico_ (`src/diagnostico.py`):
+
+| Hallazgo                            | Evidencia                                                           | Decisión                       |
+| ----------------------------------- | ------------------------------------------------------------------- | ------------------------------ |
+| `" OC00000445"` con espacio inicial | Sin espacio cruza con sus 4 posiciones                              | `TRIM()` a los ids             |
+| Fecha 2026-13-05 (OC00000334)       | Ninguna interpretación es coherente con su historial y su recepción | Fecha nula y señal de revisión |
+| `tuvo_incidencia` nulo (OC00000067) | Tipo SIN_INCIDENCIA y estado NO_APLICA                              | Imputar 0                      |
+| Descuadre factura vs detalle        | 0 con todas las filas, 16.550 sin duplicados                        | Ver S1                         |
+| Descuadre contable (3.392)          | Reversos sin recontabilizar                                         | Desglose abajo                 |
+
+| Situación contable                    | Facturas | Lectura               |
+| ------------------------------------- | -------- | --------------------- |
+| Anulada y reversada                   | 2.017    | Correcto              |
+| Anulada pero vuelta a contabilizar    | 1.647    | Riesgo                |
+| Pagada sin registro contable          | 1.020    | Riesgo alto           |
+| Registrada sin registro contable      | 355      | Riesgo                |
+| Reversada y recontabilizada (vigente) | 1.062    | Reproceso, señal leve |
+
 ## 5. Método de priorización
 
 _Pendiente._
@@ -82,14 +106,18 @@ _Pendiente._
 
 ## 7. Supuestos y preguntas al dueño funcional
 
-| #   | Supuesto                                                                               | Pregunta                                                     |
-| --- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| S1  | Las líneas idénticas en `detalle_facturas` son duplicados de carga                     | ¿Puede una factura tener dos líneas legítimamente idénticas? |
-| S2  | Una orden sin factura no es una inconsistencia por sí sola                             | ¿Cuál es el plazo esperado entre recepción y factura?        |
-| S3  | Diferencias de hasta 1 unidad en importes se deben a redondeo                          | ¿Cuál es la tolerancia aceptable en los cuadres?             |
-| S4  | El campo `activo` refleja el estado actual del usuario, no el de la fecha de recepción | ¿Existe la fecha de baja de los usuarios?                    |
-| S5  | `admite_recepcion` se usa tal como viene, aunque los bienes tengan 0 y los servicios 1 | ¿Es correcta esta marca o está invertida?                    |
-| S6  | Los importes no se suman entre monedas                                                 | ¿Hay una tasa de cambio oficial para el cierre?              |
+| #   | Supuesto                                                                                             | Pregunta                                                     |
+| --- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| S1  | Las líneas idénticas en `detalle_facturas` son duplicados de carga                                   | ¿Puede una factura tener dos líneas legítimamente idénticas? |
+| S2  | Una orden sin factura no es una inconsistencia por sí sola                                           | ¿Cuál es el plazo esperado entre recepción y factura?        |
+| S3  | Diferencias de hasta 1 unidad en importes se deben a redondeo                                        | ¿Cuál es la tolerancia aceptable en los cuadres?             |
+| S4  | El campo `activo` refleja el estado actual del usuario, no el de la fecha de recepción               | ¿Existe la fecha de baja de los usuarios?                    |
+| S5  | `admite_recepcion` se usa tal como viene, aunque los bienes tengan 0 y los servicios 1               | ¿Es correcta esta marca o está invertida?                    |
+| S6  | Los importes no se suman entre monedas                                                               | ¿Hay una tasa de cambio oficial para el cierre?              |
+| S7  | La fecha de corte es 2026-11-30                                                                      | ¿El cierre a evaluar es el de noviembre de 2026?             |
+| S8  | Una fecha de orden inválida no se corrige por inferencia                                             | ¿Hay otra fuente con la fecha real de la orden?              |
+| S9  | `tuvo_incidencia` nulo con tipo SIN_INCIDENCIA equivale a 0                                          | ¿Es correcta esta imputación?                                |
+| S10 | Solo se usa información conocida a la fecha de corte (`fecha_extraccion`, `fecha_cierre_incidencia`) | ¿Esas fechas representan cuándo se conoció el dato?          |
 
 ## 8. Ejecución
 
@@ -100,17 +128,19 @@ pip install -r requirements.txt
 # copiar los 11 CSV entregados en data/raw/
 python -m src.verificar_entorno
 python -m src.perfilar            # genera docs/perfilado_*.csv
-python -m src.integridad          # genera docs/integridad.csv
+python -m src.diagnostico         # evidencia de las decisiones de limpieza
 pytest
 ```
 
 ## 9. Uso de IA
 
-| Dónde                                                                | Para qué                                                     | Cómo se validó                                                                                   |
-| -------------------------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
-| Estructura del proyecto, `src/config.py`, `src/verificar_entorno.py` | Propuesta de estructura de carpetas y script de verificación | Ejecución local: detecta archivos faltantes y librerías; `pytest` en verde                       |
-| `src/perfilar.py`                                                    | Script de perfilado con DuckDB                               | Ejecutado sobre los 10 CSV; total de 1.320.698 filas, conteos contrastados con `COUNT(*)` manual |
-| Interpretación del perfilado                                         | Lectura de duplicados y llaves                               | Revisión propia de cada hallazgo; decisiones registradas en `docs/bitacora.md`                   |
+| Dónde                                                                | Para qué                                                     | Cómo se validó                                                                                                                                |
+| -------------------------------------------------------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Estructura del proyecto, `src/config.py`, `src/verificar_entorno.py` | Propuesta de estructura de carpetas y script de verificación | Ejecución local: detecta archivos faltantes y librerías; `pytest` en verde                                                                    |
+| `src/perfilar.py`                                                    | Script de perfilado con DuckDB                               | Ejecutado sobre los 10 CSV; total de 1.320.698 filas, conteos contrastados con `COUNT(*)` manual                                              |
+| Interpretación del perfilado                                         | Lectura de duplicados y llaves                               | Revisión propia de cada hallazgo; decisiones registradas en `docs/bitacora.md`                                                                |
+| `src/integridad.py`                                                  | Diseño de los 34 controles en SQL                            | Ejecución sobre los datos; universos contrastados con el perfilado (p. ej. 383.775 - 250 duplicados = 383.525); hallazgos revisados uno a uno |
+| `src/diagnostico.py`                                                 | Consultas para explicar los hallazgos de integridad          | Resultados revisados uno a uno; p. ej. 6.101 reversos - 2.709 recontabilizaciones = 3.392 descuadres contables                                |
 
 ## 10. Limitaciones y siguiente incremento
 
