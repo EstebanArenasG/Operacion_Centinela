@@ -12,6 +12,8 @@ Salida:
     docs/controles_tabla_analitica.csv   (cuadres antes y después de unir)
     docs/senales_validacion.csv          (frecuencia y tasa de incidencia por señal)
 """
+from datetime import date, timedelta
+
 import duckdb
 import pandas as pd
 
@@ -19,10 +21,25 @@ from src.config import DATA_INTERIM, DOCS, FECHA_CORTE, FUENTES
 
 CORTE = f"DATE '{FECHA_CORTE}'"
 
+# Gracia para exigir la recepción: una posición solo se evalúa si su entrega
+# prevista venció hace más de estos días. La mediana de retraso de la primera
+# recepción frente a la entrega prevista es ~25 días (explorar_tiempos.py); sin
+# gracia, el 44% de las órdenes recientes salía marcado por mercancía aún en tránsito.
+GRACIA_RECEPCION_DIAS = 30
+LIMITE_ENTREGA = f"DATE '{date.fromisoformat(FECHA_CORTE) - timedelta(days=GRACIA_RECEPCION_DIAS)}'"
+
 # Tolerancias (supuesto S3): diferencias menores se consideran redondeo.
 TOL_CANTIDAD = 0.01   # unidades
 TOL_VALOR = 0.01      # 1% sobre el valor de la posición
 TOL_IMPORTE = 1       # unidades de moneda en cuadres contables
+
+# Recepción incompleta: recibido / pedido por debajo de este umbral, solo en
+# posiciones cuya entrega prevista ya venció. Elegido con explorar_tiempos.py:
+# con razón < 0,642 la tasa de RECEPCION_INCOMPLETA es 19-28%; por encima, 0%.
+UMBRAL_RECEPCION = 0.65
+
+# admite_recepcion NO se usa en las reglas (S5): las posiciones con 0 y con 1
+# tienen el mismo porcentaje de recepción (67,6%), la marca no refleja el proceso.
 
 # Cada paso crea una tabla intermedia. Los importes se suman en DECIMAL
 # para que los controles de cuadre sean exactos.
@@ -79,15 +96,18 @@ PASOS = [
                SUM(valor_facturado) AS valor_facturado,
                MIN(primera_recepcion) AS primera_recepcion,
                SUM(n_recepciones_no_positivas) AS n_recepciones_no_positivas,
-               COUNT(*) FILTER (WHERE admite_recepcion = 1 AND cantidad_facturada > 0
+               SUM(cantidad_pedida) FILTER (WHERE fecha_entrega_prevista < {LIMITE_ENTREGA}) AS cantidad_pedida_vencida,
+               SUM(cantidad_recibida) FILTER (WHERE fecha_entrega_prevista < {LIMITE_ENTREGA}) AS cantidad_recibida_vencida,
+               COUNT(*) FILTER (WHERE fecha_entrega_prevista < {LIMITE_ENTREGA}
+                                AND cantidad_recibida < cantidad_pedida * {UMBRAL_RECEPCION}) AS pos_recepcion_incompleta,
+               COUNT(*) FILTER (WHERE cantidad_facturada > 0
                                 AND cantidad_recibida <= 0) AS pos_factura_sin_recepcion,
-               COUNT(*) FILTER (WHERE admite_recepcion = 1
-                                AND cantidad_facturada > cantidad_recibida + {TOL_CANTIDAD}) AS pos_facturado_mayor_recibido,
+               COUNT(*) FILTER (WHERE cantidad_facturada > cantidad_recibida + {TOL_CANTIDAD}) AS pos_facturado_mayor_recibido,
                COUNT(*) FILTER (WHERE valor_facturado > valor_posicion * (1 + {TOL_VALOR})) AS pos_facturado_mayor_pedido,
                MAX(CASE WHEN cantidad_facturada > 0 AND valor_unitario > 0
                         THEN abs((valor_facturado / cantidad_facturada)::DOUBLE / valor_unitario - 1) END) AS max_desviacion_precio,
-               COUNT(*) FILTER (WHERE admite_recepcion = 1 AND cantidad_recibida < cantidad_pedida
-                                AND fecha_entrega_prevista < {CORTE}) AS pos_recepcion_vencida,
+               COUNT(*) FILTER (WHERE cantidad_recibida < cantidad_pedida
+                                AND fecha_entrega_prevista < {LIMITE_ENTREGA}) AS pos_recepcion_vencida,
                COUNT(*) FILTER (WHERE cantidad_recibida > cantidad_pedida + {TOL_CANTIDAD}) AS pos_sobre_recepcion
         FROM posiciones_enriquecidas
         GROUP BY id_orden
@@ -180,6 +200,7 @@ PASOS = [
                u.area_nombre AS area_solicitante,
                u.nivel_experiencia AS experiencia_solicitante,
                p.* EXCLUDE (id_orden),
+               p.cantidad_recibida_vencida::DOUBLE / NULLIF(p.cantidad_pedida_vencida, 0) AS razon_recibido_vencido,
                percent_rank() OVER (PARTITION BY o.moneda ORDER BY p.valor_orden) AS percentil_valor_en_moneda,
                COALESCE(ru.n_rec_mismo_solicitante, 0) AS n_rec_mismo_solicitante,
                COALESCE(ru.n_rec_usuario_inactivo, 0) AS n_rec_usuario_inactivo,
@@ -234,6 +255,9 @@ SENALES = {
     "proveedor_nuevo_90d": "dias_antiguedad_proveedor < 90",
     "historial_incidencias_proveedor": "n_incidencias_previas_proveedor > 0",
     "fecha_orden_invalida": "fecha_orden_invalida",
+    "recepcion_incompleta_orden": f"razon_recibido_vencido < {UMBRAL_RECEPCION}",
+    "recepcion_incompleta_posicion": "pos_recepcion_incompleta > 0",
+    "facturado_mayor_pedido_orden": f"valor_facturado > valor_orden * (1 + {TOL_VALOR})",
     "factura_sin_recepcion": "pos_factura_sin_recepcion > 0",
     "facturado_mayor_recibido": "pos_facturado_mayor_recibido > 0",
     "facturado_mayor_pedido": "pos_facturado_mayor_pedido > 0",

@@ -43,8 +43,8 @@ Implicación: las fuentes de eventos se _agregan a nivel de posición antes de u
 
 _Universo y fecha de corte._ Todas las órdenes de enero a septiembre de 2026 tienen registro en `incidencias_historicas` y ninguna de octubre o noviembre. Por eso:
 
-- Fecha de corte: **2026-11-30** (cierre de noviembre).
-- Órdenes a priorizar: **27.184** de octubre y noviembre.
+- Fecha de corte: _2026-11-30_ (cierre de noviembre).
+- Órdenes a priorizar: _27.184_ de octubre y noviembre.
 - Órdenes de enero a septiembre (122.816): sirven para validar las reglas contra su incidencia real (tasa base 17,57%).
 
 _Tabla analítica_ (`src/tabla_analitica.py`): una fila por orden (150.000). Cada fuente se agrega a nivel de posición u orden antes de unirse, de modo que ningún JOIN multiplica filas. Grupo `PRIORIZAR` (27.184 órdenes sin historial) y `VALIDACION` (122.816 con resultado conocido).
@@ -53,7 +53,7 @@ _Tabla analítica_ (`src/tabla_analitica.py`): una fila por orden (150.000). Cad
 
 | Fuente                 | Hallazgo           | Filas        | Tratamiento previsto                              |
 | ---------------------- | ------------------ | ------------ | ------------------------------------------------- |
-| detalle_facturas       | Filas idénticas    | 18.243 (14%) | **No se eliminan**: son líneas legítimas (ver S1) |
+| detalle_facturas       | Filas idénticas    | 18.243 (14%) | _No se eliminan_: son líneas legítimas (ver S1)   |
 | incidencias_historicas | Duplicados exactos | 500          | Eliminar                                          |
 | recepciones            | Duplicados exactos | 300          | Eliminar antes de agregar cantidades              |
 | posiciones_orden       | Duplicados exactos | 250          | Eliminar antes de agregar                         |
@@ -119,6 +119,8 @@ _Limpieza_ (`src/limpieza.py`, detalle en `docs/log_limpieza.csv`):
 | incidencias_historicas | 123.316  | 122.816         |
 | proveedores            | 8.001    | 8.000           |
 
+_Ajustes de reglas:_ no se usa `admite_recepcion` (S5). La recepción incompleta (recibido / pedido < 0,65, umbral tomado de la exploración) solo se evalúa en posiciones cuya entrega venció hace más de 30 días, porque la mediana de retraso de la primera recepción es de unos 25 días; sin esa gracia, el 44% de las órdenes recientes salía marcado por mercancía todavía en tránsito.
+
 ## 5. Método de priorización
 
 _Pendiente._
@@ -139,7 +141,7 @@ La tabla analítica se valida con 7 controles de cuadre contra las fuentes (fila
 | S2  | Una orden sin factura no es una inconsistencia por sí sola                                                                                                                                                                                            | ¿Cuál es el plazo esperado entre recepción y factura?                              |
 | S3  | Diferencias de hasta 1 unidad en importes se deben a redondeo                                                                                                                                                                                         | ¿Cuál es la tolerancia aceptable en los cuadres?                                   |
 | S4  | El campo `activo` refleja el estado actual del usuario, no el de la fecha de recepción                                                                                                                                                                | ¿Existe la fecha de baja de los usuarios?                                          |
-| S5  | **Resuelto.** `admite_recepcion` no se usa en las reglas: las posiciones con 0 y con 1 tienen el mismo porcentaje de recepción (67,6%)                                                                                                                | ¿Qué representa realmente esta marca?                                              |
+| S5  | _Resuelto._ `admite_recepcion` no se usa en las reglas: las posiciones con 0 y con 1 tienen el mismo porcentaje de recepción (67,6%)                                                                                                                  | ¿Qué representa realmente esta marca?                                              |
 | S6  | Los importes no se suman entre monedas                                                                                                                                                                                                                | ¿Hay una tasa de cambio oficial para el cierre?                                    |
 | S7  | La fecha de corte es 2026-11-30                                                                                                                                                                                                                       | ¿El cierre a evaluar es el de noviembre de 2026?                                   |
 | S8  | Una fecha de orden inválida no se corrige por inferencia                                                                                                                                                                                              | ¿Hay otra fuente con la fecha real de la orden?                                    |

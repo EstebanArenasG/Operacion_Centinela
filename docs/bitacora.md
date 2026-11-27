@@ -103,3 +103,10 @@
 -recepción incompleta: con recibido/pedido menor a 0,642 la tasa es 19-28% (base 7,4%) y por encima es 0%; se define el umbral 0,65, aplicado solo a posiciones con entrega prevista vencida, para no marcar órdenes recientes que todavía no debían recibirse
 -sobrefacturación: en el decil más alto de facturado/pedido (0,75 a 4,75) la tasa es 13,5% contra 1,5% de base
 -registro tardío: ninguna de las 8 demoras probadas lo explica (tasa plana de 7,5% a 10% en todos los deciles); solo aparece en órdenes recibidas completas; se documenta como limitación y pregunta (S13)
+
+## 2026-11-27 - Ajuste de la tabla analítica
+
+--se quita admite_recepcion de las reglas (S5 resuelto): las señales de recepción aplican a todas las posiciones; factura_sin_recepcion pasó de 11.063 a 13.383 órdenes y facturado_mayor_recibido de 15.663 a 18.772, con el mismo lift (cerca de 1,5)
+--nuevas señales: facturado_mayor_pedido_orden (lift 2,45; 40,6% de sobrefacturación contra 1,5% de base, la mejor señal) y recepcion_incompleta_orden (recibido/pedido < 0,65 en posiciones vencidas; lift 1,61; 24,2% de recepción incompleta contra 7,4%); la versión por posición (lift 1,28) aporta menos y no se usa
+--gracia de 30 días: recepcion_incompleta_orden marcaba el 44% de las órdenes a priorizar contra el 30% en validación, porque la primera recepción llega en mediana unos 25 días después de la entrega prevista; ahora una posición solo se evalúa si su entrega venció hace más de 30 días (GRACIA_RECEPCION_DIAS)
+--los 7 controles de cuadre siguen exactos
