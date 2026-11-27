@@ -11,7 +11,7 @@
 Flujo previsto:
 `CSV originales → perfilado → limpieza → tabla analítica → reglas y puntaje → resultado_priorizacion.csv`
 
-Se usa _DuckDB_ para leer los CSV en streaming y hacer agregaciones con SQL sin cargar los 1.32 millones de registros en memoria con pandas.
+Se usa _DuckDB_ para leer los CSV en streaming y hacer agregaciones con SQL sin cargar los 1,32 millones de registros en memoria con pandas.
 
 | Carpeta         | Contenido                                           |
 | --------------- | --------------------------------------------------- |
@@ -26,8 +26,8 @@ Se usa _DuckDB_ para leer los CSV en streaming y hacer agregaciones con SQL sin 
 
 Volumen total: _1.320.698 registros_ en 10 fuentes.
 
-| Fuente | Filas | Llave identificada | Tipo|
-
+| Fuente | Filas | Llave identificada | Tipo |
+| --- | --- | --- | --- |
 | ordenes_compra | 150.000 | `id_orden` | Cabecera |
 | posiciones_orden | 383.775 | `(id_orden, posición)`, por validar | Detalle |
 | recepciones | 365.424 | Sin llave propia | Eventos por posición |
@@ -44,7 +44,7 @@ Implicación: las fuentes de eventos se _agregan a nivel de posición antes de u
 ## 4. Calidad de datos y tratamiento
 
 | Fuente | Hallazgo | Filas | Tratamiento previsto |
-
+| --- | --- | --- | --- |
 | detalle_facturas | Duplicados exactos | 18.243 (14%) | Eliminar y registrar el conteo; ver supuesto S1 |
 | incidencias_historicas | Duplicados exactos | 500 | Eliminar |
 | recepciones | Duplicados exactos | 300 | Eliminar antes de agregar cantidades |
@@ -64,7 +64,7 @@ _Pendiente._
 ## 7. Supuestos y preguntas al dueño funcional
 
 | # | Supuesto | Pregunta |
-
+| --- | --- | --- |
 | S1 | Las líneas idénticas en `detalle_facturas` son duplicados de carga | ¿Puede una factura tener dos líneas legítimamente idénticas? |
 | S2 | Una orden sin factura no es una inconsistencia por sí sola | ¿Cuál es el plazo esperado entre recepción y factura? |
 
@@ -83,10 +83,10 @@ pytest
 ## 9. Uso de IA
 
 | Dónde | Para qué | Cómo se validó |
-
+| --- | --- | --- |
 | Estructura del proyecto, `src/config.py`, `src/verificar_entorno.py` | Propuesta de estructura de carpetas y script de verificación | Ejecución local: detecta archivos faltantes y librerías; `pytest` en verde |
 | `src/perfilar.py` | Script de perfilado con DuckDB | Ejecutado sobre los 10 CSV; total de 1.320.698 filas, conteos contrastados con `COUNT(*)` manual |
-| Interpretación del perfilado | Lectura de duplicados y llaves | Revisión propia de cada hallazgo; decisiones registradas en `docs/bitacora.doc` |
+| Interpretación del perfilado | Lectura de duplicados y llaves | Revisión propia de cada hallazgo; decisiones registradas en `docs/bitacora.md` |
 
 ## 10. Limitaciones y siguiente incremento
 
