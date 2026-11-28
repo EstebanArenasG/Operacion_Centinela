@@ -100,7 +100,7 @@ pytest
 
 ## 9. Uso de IA
 
-Usé Claude como asistente de programación: propuso la estructura, las consultas SQL y los scripts; yo ejecuté cada paso, revisé las cifras y registré en `docs/bitacora.md` qué hace cada script y por qué se tomó cada decisión. Validación: conteos contrastados con `COUNT(*)` directo, cifras cruzadas entre scripts (6.101 reversos − 2.709 recontabilizaciones = 3.392 descuadres), cuadres exactos, validación temporal y tests con datos sintéticos de resultado conocido. Esa revisión detectó y corrigió errores: deduplicar el detalle rompía 16.550 facturas (S1), centavos falsos por `DOUBLE`, `admite_recepcion` sin efecto, sobre-marcado de órdenes recientes y empates no deterministas. |
+Usé Claude como asistente de programación para proponer la estructura, las consultas SQL y los scripts; yo ejecuté cada paso, verifiqué las cifras y registré en `docs/bitacora.md` qué hace cada script y por qué se tomó cada decisión. La validación se apoyó en conteos con `COUNT(*)` directo, cruces entre scripts (6.101 reversos − 2.709 recontabilizaciones = 3.392 descuadres), cuadres exactos, validación temporal y tests con datos sintéticos de resultado conocido. Esa revisión permitió detectar y corregir fallos clave: deduplicar el detalle rompía 16.550 facturas (S1), centavos falsos por `DOUBLE`, una regla sin efecto (`admite_recepcion`), sobre-marcado de órdenes recientes y empates no deterministas.
 
 ## 10. Limitaciones y siguiente incremento
 
