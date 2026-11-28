@@ -125,3 +125,11 @@
 -pesos estables: el lift en calibración es casi igual al del periodo completo (2,49 contra 2,45 en la señal principal)
 -BAJO queda por debajo de la base: las señales contables solas no anticipan incidencias de compras, pero se mantienen porque son ajustes del cierre
 --resultado (27.184 órdenes de octubre y noviembre): ALTO 1.094, MEDIO 2.671, BAJO 280, SIN SEÑALES 23.139; la razón principal más frecuente es recepción incompleta vencida (2.815); hay menos señales que en validación porque las órdenes son recientes y muchas aún no tienen facturas ni recepciones vencidas
+
+## 2026-11-27 - Flujo completo y tests
+
+--src/pipeline.py ejecuta el flujo desde los CSV hasta el archivo final con un solo comando; el modo normal corre verificación, limpieza, tabla analítica y puntaje; --completo regenera además la evidencia (perfilado, integridad, diagnóstico y exploración); si un paso falla el flujo se detiene y muestra el tiempo de cada paso
+--tests en 4 niveles: lógica del puntaje con datos sintéticos (siempre corre), datos limpios (llaves, sin espacios, sin información futura, cada factura cuadra con su detalle), tabla analítica (controles de cuadre, una fila por orden, grupos) y resultado (columnas de la plantilla, las 27.184 órdenes sin repetir, niveles válidos, ranking, integridad siempre ALTO); si faltan los datos, los tests de datos se omiten en lugar de fallar
+--pytest.ini en la raíz le indica a pytest dónde están los tests y que la carpeta del proyecto es la raíz, para que funcione `from src...` (sin él salía "No module named 'src'")
+--resultado: 29 tests en verde en menos de 1 segundo; el flujo productivo tarda unos 8 segundos y el completo con evidencia unos 29
+--determinismo: con empates de puntaje (y de valor en los deciles de la exploración) los resultados variaban en el tercer decimal entre ejecuciones; se agrega id_orden como desempate en el puntaje y en la exploración, y dos ejecuciones dan exactamente el mismo resultado; cifras finales de evaluación: top 20% captura el 29,0% de las incidencias y el 41,8% de las recepciones incompletas
