@@ -134,3 +134,8 @@
 --resultado: 29 tests en verde en menos de 1 segundo; el flujo productivo tarda unos 8 segundos y el completo con evidencia unos 29
 --determinismo: con empates de puntaje (y de valor en los deciles de la exploración) los resultados variaban en el tercer decimal entre ejecuciones; se agrega id_orden como desempate en el puntaje y en la exploración, y dos ejecuciones dan exactamente el mismo resultado; cifras finales de evaluación: top 20% captura el 29,0% de las incidencias y el 41,8% de las recepciones incompletas
 --se fijan las versiones exactas en requirements.txt (las mismas con las que se ejecutó y validó el flujo) para que otra persona obtenga exactamente el mismo resultado
+
+## 2026-11-28 - Presentación y entrega
+
+--presentación de 5 diapositivas pensada como exposición a superiores: una idea por diapositiva, título con la conclusión y una cifra protagonista; el ejemplo es la orden número 1 real del ranking (OC00149552, proveedor inexistente)
+--entrega: zip generado desde el mismo commit etiquetado v1.0 en GitHub, más el resultado y la evidencia de docs/, que no se versionan
