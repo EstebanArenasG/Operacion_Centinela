@@ -1,4 +1,4 @@
-duckdb>=1.1
-pandas>=2.2
-pyarrow>=16.0
-pytest>=8.0
+duckdb==2.0.1
+pandas==3.1.1
+pyarrow==26.0.1
+pytest==9.2.0

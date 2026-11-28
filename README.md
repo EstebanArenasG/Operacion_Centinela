@@ -122,3 +122,4 @@ _Siguiente incremento_
 -se agrega la respuesta directa al problema en la sección 1 y el resultado final en la sección 5
 -calidad de datos queda en una sola tabla de hallazgo, evidencia y tratamiento
 -se agrega la sección 10: limitaciones (registro tardío no predecible, órdenes recientes con poca evidencia, sin tasa de cambio) y siguiente incremento (preguntas al dueño funcional, ejecución mensual cambiando FECHA_CORTE, retroalimentación de los revisores para recalibrar los pesos)
+--se fijan las versiones exactas en requirements.txt (las mismas con las que se ejecutó y validó el flujo) para que otra persona obtenga exactamente el mismo resultado
