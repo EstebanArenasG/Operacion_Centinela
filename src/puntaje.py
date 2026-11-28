@@ -176,7 +176,9 @@ def evaluar(df: pd.DataFrame, prueba: pd.Series) -> pd.DataFrame:
                       "tasa_incidencia": round(g.tuvo_incidencia.mean(), 3) if len(g) else None,
                       "lift": round(g.tuvo_incidencia.mean() / base, 2) if len(g) else None,
                       "pct_incidencias_capturadas": round(g.tuvo_incidencia.sum() / t.tuvo_incidencia.sum(), 3)})
-    orden = t.sort_values(["puntaje_riesgo", "puntaje_prioridad"], ascending=False)
+    # id_orden desempata: con empates de puntaje, el top-k debe ser siempre el mismo.
+    orden = t.sort_values(["puntaje_riesgo", "puntaje_prioridad", "id_orden"],
+                          ascending=[False, False, True])
     for pct in [0.10, 0.20, 0.30]:
         top = orden.head(int(len(orden) * pct))
         fila = {"corte": f"top {pct:.0%} por puntaje", "ordenes": len(top), "pct_ordenes": pct,
@@ -256,7 +258,8 @@ def main() -> None:
     salida = df[df.grupo == "PRIORIZAR"].copy()
     salida = explicar(salida, pesos)
     salida["_n"] = salida.nivel_prioridad.map(nivel_orden)
-    salida = salida.sort_values(["_n", "puntaje_prioridad", "valor_orden"], ascending=[True, False, False])
+    salida = salida.sort_values(["_n", "puntaje_prioridad", "valor_orden", "id_orden"],
+                                ascending=[True, False, False, True])
     salida["ranking"] = range(1, len(salida) + 1)
     salida["fecha_generacion"] = date.today().isoformat()
     salida["fecha_corte"] = FECHA_CORTE

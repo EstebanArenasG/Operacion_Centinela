@@ -101,10 +101,10 @@ def main() -> None:
     for var in VARIABLES:
         df = con.execute(f"""
             WITH b AS (
-                SELECT {var} AS x, tuvo_incidencia, tipo_incidencia
+                SELECT {var} AS x, id_orden, tuvo_incidencia, tipo_incidencia
                 FROM lags WHERE grupo = 'VALIDACION' AND {var} IS NOT NULL
             ),
-            d AS (SELECT *, ntile(10) OVER (ORDER BY x) AS decil FROM b)
+            d AS (SELECT *, ntile(10) OVER (ORDER BY x, id_orden) AS decil FROM b)  -- id_orden desempata
             SELECT decil,
                    ROUND(MIN(x), 3) AS desde, ROUND(MAX(x), 3) AS hasta, COUNT(*) AS ordenes,
                    ROUND(AVG(tuvo_incidencia), 3) AS tasa_incidencia,

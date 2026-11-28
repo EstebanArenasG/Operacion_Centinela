@@ -33,7 +33,7 @@ def main() -> int:
         total_mb += mb
         print(f"   {f:<25} {mb:>8.1f} MB")
     print(f"   {'TOTAL':<25} {total_mb:>8.1f} MB")
-    print("\nEntorno listo. Siguiente paso: python -m src.perfilar")
+    print("\nEntorno listo.")
     return 0
 
 
